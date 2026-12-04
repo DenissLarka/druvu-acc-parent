@@ -31,7 +31,7 @@ The file starts with exactly these lines:
 and, when an Excel file is wanted, also:
 
 ```java
-//DEPS com.druvu:druvu-lib-excel:1.0.0
+//DEPS com.druvu:druvu-lib-excel-writer:2.0.0
 ```
 
 ## Rules
@@ -173,9 +173,9 @@ In a normal book the rows of A add up to the number of B. If they differ, a filt
 ## Writing an Excel file
 
 ```java
-import com.druvu.excel.Excel;
-import com.druvu.excel.Fill;
-import com.druvu.excel.Style;
+import com.druvu.excel.writer.Excel;
+import com.druvu.excel.writer.Fill;
+import com.druvu.excel.writer.Style;
 
 Excel.sheet("Sheet name", rows)                              // rows: a List (or Stream) of your own record type
      .column("Header", Row::accessor)                        // Excel's default look
@@ -207,12 +207,12 @@ says "I am the totals row", and let the columns that do not apply to it answer `
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 25
 //DEPS com.druvu:druvu-acc-gnucash-xml:2.2.1
-//DEPS com.druvu:druvu-lib-excel:1.0.0
+//DEPS com.druvu:druvu-lib-excel-writer:2.0.0
 
 import com.druvu.acc.api.AccStore;
 import com.druvu.acc.api.entity.Account;
-import com.druvu.excel.Excel;
-import com.druvu.excel.Style;
+import com.druvu.excel.writer.Excel;
+import com.druvu.excel.writer.Style;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;

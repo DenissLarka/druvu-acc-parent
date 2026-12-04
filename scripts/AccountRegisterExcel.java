@@ -1,15 +1,15 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 25
 //DEPS com.druvu:druvu-acc-gnucash-xml:2.2.1
-//DEPS com.druvu:druvu-lib-excel:1.0.0
+//DEPS com.druvu:druvu-lib-excel-writer:2.0.0
 
 // Every entry of one account, with a bold total: writes register.xlsx.
 // Run: jbang AccountRegisterExcel.java your-book.gnucash "Account name"
 
 import com.druvu.acc.api.AccStore;
 import com.druvu.acc.api.entity.Account;
-import com.druvu.excel.Excel;
-import com.druvu.excel.Style;
+import com.druvu.excel.writer.Excel;
+import com.druvu.excel.writer.Style;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
