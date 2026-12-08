@@ -44,7 +44,7 @@
 		<slf4j.version>2.0.20</slf4j.version>
 		<testng.version>7.12.0</testng.version>
 		<assertj.version>3.27.7</assertj.version>
-		<jaxb-api.version>4.0.5</jaxb-api.version>
+		<jaxb-api.version>4.0.6</jaxb-api.version>
 		<jaxb-runtime.version>4.0.9</jaxb-runtime.version>
 		<jaxb-maven-plugin.version>4.0.16</jaxb-maven-plugin.version>
 		<druvu-lib-loader.version>2.0.0</druvu-lib-loader.version>
