@@ -418,8 +418,12 @@ public interface WritableAccStore extends AccStore {
      * <p>The book is {@link #validate() validated} first and nothing is written if it fails: a structurally broken file
      * is worse than no file, and GnuCash reacts badly to one.
      *
+     * <p>A book that GnuCash has open is not written either. GnuCash keeps a lock file beside an open book, does not
+     * read the book again while it is open, and writes the whole file at its next save - so what is saved here in
+     * between would be lost. Close the book in GnuCash first; a save under another file name is not affected.
+     *
      * @param path the path to write to
-     * @throws IOException if the file cannot be written
+     * @throws IOException if the file cannot be written, or if GnuCash has the book at that path open
      * @throws IllegalStateException if the book is structurally invalid; the message lists every problem found
      */
     void save(Path path) throws IOException;

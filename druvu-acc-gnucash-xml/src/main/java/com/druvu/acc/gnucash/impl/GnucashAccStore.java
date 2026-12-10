@@ -435,6 +435,18 @@ public final class GnucashAccStore implements WritableAccStore {
                 .toList();
     }
 
+    @Override
+    public List<Split> splitsForAccount(String accountId, @NonNull LocalDate from, @NonNull LocalDate to) {
+        // A period that ends before it starts is a caller's mistake, and an empty list would hide it.
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("The period starts on " + from + ", after it ends on " + to);
+        }
+        return transactions(from, to).stream()
+                .flatMap(transaction -> transaction.splits().stream())
+                .filter(split -> split.accountId().equals(accountId))
+                .toList();
+    }
+
     // ========== Lots ==========
 
     @Override
@@ -1321,6 +1333,7 @@ public final class GnucashAccStore implements WritableAccStore {
             throw new IllegalStateException("Refusing to write a structurally invalid book:" + System.lineSeparator()
                     + "  - " + String.join(System.lineSeparator() + "  - ", problems));
         }
+        GnucashLock.refuseIfOpenInGnucash(path);
         new GnucashFileWriter().write(root, path);
     }
 

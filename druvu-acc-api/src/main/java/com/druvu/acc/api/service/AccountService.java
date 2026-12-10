@@ -14,7 +14,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import lombok.AllArgsConstructor;
 import lombok.NonNull;
 
@@ -77,12 +76,31 @@ public class AccountService {
      * @see #balance(String)
      */
     public Amount balance(@NonNull String accountId, LocalDate toDate) {
+        return balance(accountId, null, toDate);
+    }
+
+    /**
+     * What was posted to this account alone between two dates, in the account's own commodity.
+     *
+     * <p>This is the figure an income statement shows for an income or expense account: the entries of one period, not
+     * the balance carried since the book began. Both days are included.
+     *
+     * @param accountId the account ID
+     * @param fromDate include splits posted on or after this date; {@code null} to start at the first split
+     * @param toDate include splits posted on or before this date; {@code null} to run to the last split
+     * @return the summed quantity of the account's own splits posted in the period, carrying its commodity
+     * @throws IllegalArgumentException if no account has that ID, or if {@code fromDate} is after {@code toDate}
+     * @throws IllegalStateException if the account declares no commodity, so the quantity cannot be named
+     * @see #balance(String, LocalDate)
+     */
+    public Amount balance(@NonNull String accountId, LocalDate fromDate, LocalDate toDate) {
+        requireStartNotAfterEnd(fromDate, toDate);
         final Account account = store.accountById(accountId)
                 .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
         final CommodityId commodity = account.commodity()
                 .orElseThrow(() -> new IllegalStateException(
                         "Account declares no commodity, its balance cannot be named: " + accountId));
-        return new Amount(sumSplits(store.splitsForAccount(accountId), toDate), commodity);
+        return new Amount(sumSplits(store.splitsForAccount(accountId), fromDate, toDate), commodity);
     }
 
     /**
@@ -110,7 +128,23 @@ public class AccountService {
      * @see #totalAmount(String)
      */
     public Amount totalAmount(String accountId, LocalDate toDate) {
-        final MultiAmount total = totalBalance(accountId, toDate);
+        return totalAmount(accountId, null, toDate);
+    }
+
+    /**
+     * What was posted to this account and every account below it between two dates, for a book that uses a single
+     * commodity - a year's income or expenses, as an income statement shows them. Both days are included.
+     *
+     * @param accountId the account ID at the root of the subtree
+     * @param fromDate include splits posted on or after this date; {@code null} to start at the first split
+     * @param toDate include splits posted on or before this date; {@code null} to run to the last split
+     * @return the subtree's sum for the period, in the single commodity it is held in
+     * @throws IllegalArgumentException if {@code fromDate} is after {@code toDate}
+     * @throws IllegalStateException if the subtree holds no commodity or more than one
+     * @see #totalAmount(String, LocalDate)
+     */
+    public Amount totalAmount(String accountId, LocalDate fromDate, LocalDate toDate) {
+        final MultiAmount total = totalBalance(accountId, fromDate, toDate);
         return total.single()
                 .orElseThrow(() -> new IllegalStateException("Subtree of account " + accountId + " holds "
                         + (total.isEmpty() ? "no commodity" : total.toString())
@@ -143,6 +177,24 @@ public class AccountService {
      * @see #totalBalance(String)
      */
     public MultiAmount totalBalance(@NonNull String accountId, LocalDate toDate) {
+        return totalBalance(accountId, null, toDate);
+    }
+
+    /**
+     * What was posted to this account and every account below it between two dates, per commodity. Both days are
+     * included.
+     *
+     * @param accountId the account ID at the root of the subtree
+     * @param fromDate include splits posted on or after this date; {@code null} to start at the first split
+     * @param toDate include splits posted on or before this date; {@code null} to run to the last split
+     * @return the summed quantities posted in the period to this account and all its descendants, per commodity
+     * @throws IllegalArgumentException if {@code fromDate} is after {@code toDate}
+     * @throws IllegalStateException if an account carrying splits declares no commodity, which would mean silently
+     *     dropping its quantities from the total
+     * @see #totalBalance(String, LocalDate)
+     */
+    public MultiAmount totalBalance(@NonNull String accountId, LocalDate fromDate, LocalDate toDate) {
+        requireStartNotAfterEnd(fromDate, toDate);
         MultiAmount total = MultiAmount.empty();
         // Iterative walk with a visited guard: a malformed book can contain a parent cycle, and a
         // recursive walk would blow the stack instead of reporting anything useful.
@@ -155,7 +207,7 @@ public class AccountService {
             if (!visited.add(currentId)) {
                 continue;
             }
-            total = ownAmount(currentId, toDate).map(total::plus).orElse(total);
+            total = ownAmount(currentId, fromDate, toDate).map(total::plus).orElse(total);
             store.fetchChildIds(currentId).forEach(pending::push);
         }
         return total;
@@ -166,7 +218,7 @@ public class AccountService {
      * a {@link MultiAmount} - only a subtree can span several. Empty when the account declares no commodity at all,
      * which a root legitimately may.
      */
-    private Optional<Amount> ownAmount(String accountId, LocalDate toDate) {
+    private Optional<Amount> ownAmount(String accountId, LocalDate fromDate, LocalDate toDate) {
         final List<Split> splits = store.splitsForAccount(accountId);
         final Optional<CommodityId> commodity = store.accountById(accountId).flatMap(Account::commodity);
 
@@ -180,12 +232,22 @@ public class AccountService {
             }
             return Optional.empty();
         }
-        return Optional.of(new Amount(sumSplits(splits, toDate), commodity.get()));
+        return Optional.of(new Amount(sumSplits(splits, fromDate, toDate), commodity.get()));
     }
 
-    private static BigDecimal sumSplits(List<Split> splits, LocalDate toDate) {
-        final Predicate<Split> datePredicate =
-                toDate != null ? split -> split.datePosted().isBefore(toDate.plusDays(1)) : _ -> true;
-        return splits.stream().filter(datePredicate).map(Split::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+    /** Sums the splits posted from {@code fromDate} to {@code toDate}, both included; a {@code null} end is open. */
+    private static BigDecimal sumSplits(List<Split> splits, LocalDate fromDate, LocalDate toDate) {
+        return splits.stream()
+                .filter(split -> fromDate == null || !split.datePosted().isBefore(fromDate))
+                .filter(split -> toDate == null || !split.datePosted().isAfter(toDate))
+                .map(Split::quantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** A period that ends before it starts is a caller's mistake, and an empty sum would hide it. */
+    private static void requireStartNotAfterEnd(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("The period starts on " + fromDate + ", after it ends on " + toDate);
+        }
     }
 }
