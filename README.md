@@ -104,7 +104,8 @@ Core interfaces and entities for accounting data:
 - `ReconcileState` - Reconciliation state (NOT_RECONCILED, CLEARED, RECONCILED)
 
 **Account flags:**
-- `placeholder()` - a grouping account that transactions may not be posted to
+- `placeholder()` - a grouping account that new transactions may not be posted to; entries made before the
+  flag was set stay, and count in its balance
 - `hidden()`, `taxRelated()`, `notes()`, `color()` - and their `with...` counterparts
 
   GnuCash stores these in its key-value "slots" extension, with quirks of its own (there is no boolean
@@ -130,7 +131,8 @@ Core interfaces and entities for accounting data:
   `save(Path)` is strict and refuses to write a book that fails these checks.
 
 **Services:**
-- `AccountService` - Business logic for account operations (own balances and subtree totals)
+- `AccountService` - Business logic for account operations (own balances, subtree totals, and what was
+  posted between two dates)
 - `AccStore.load(Path)` / `AccStore.loadWritable(Path)` - static factory methods that load a store via ServiceLoader
 
 ### druvu-acc-gnucash-xml
@@ -158,6 +160,32 @@ for (var tx : store.transactions()) {
 }
 ```
 
+### Walking the account tree
+
+The tree is on the store, so no account name has to be known: `rootAccounts()` gives the top,
+`fetchChildIds(accountId)` the ids of the accounts directly below one, `accountById(id)` the account
+of an id.
+
+```java
+void main(String[] args) {
+    var store = AccStore.load(Path.of(args[0]));
+    for (var root : store.rootAccounts()) {
+        print(store, root, 0);
+    }
+}
+
+// Prints the account, then the accounts below it, one level deeper.
+void print(AccStore store, Account account, int depth) {
+    IO.println("  ".repeat(depth) + account.name() + " (" + account.type() + ")");
+    for (var childId : store.fetchChildIds(account.id())) {
+        print(store, store.accountById(childId).orElseThrow(), depth + 1);
+    }
+}
+```
+
+The first line it prints is GnuCash's invisible root account; everything a person sees in GnuCash is
+below it.
+
 ### Balances
 
 ```java
@@ -178,6 +206,24 @@ The two methods mirror the two columns of the GnuCash account tree:
 |---|---|---|
 | `balance(accountId)` | **Balance** | the account's own splits only |
 | `totalAmount(accountId)` | **Total** | the account and everything beneath it |
+
+#### Between two dates
+
+A balance is a figure on a day; an income statement wants what was posted in a period. Give both
+dates, and both days are included:
+
+```java
+var from = LocalDate.of(2026, 1, 1);
+var to = LocalDate.of(2026, 12, 31);
+
+var incomeOfTheYear = service.totalAmount(revenue.id(), from, to);      // incl. sub-accounts
+var ownEntries = service.balance(revenue.id(), from, to);               // the account alone
+var splits = store.splitsForAccount(revenue.id(), from, to);            // the entries themselves
+```
+
+Income comes out below zero, as the book stores a credit: `incomeOfTheYear.negate()` shows it the
+way a report does. `totalBalance(accountId, from, to)` is the same sum for a subtree that mixes
+commodities.
 
 #### When a subtree mixes commodities
 

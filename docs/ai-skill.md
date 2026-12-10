@@ -78,13 +78,19 @@ AccStore store = AccStore.load(Path.of(args[0]));
 | `store.transactions(from, to)` | the same, between two `LocalDate`s |
 | `store.transactionsForAccount(accountId)` | only those touching one account |
 | `store.splitsForAccount(accountId)` | `List<Split>` |
+| `store.splitsForAccount(accountId, from, to)` | the same, posted between two `LocalDate`s, both days included |
 
 ```
 Account      id()  name()  code() -> Optional<String>   type() -> AccountType   placeholder() -> boolean   parentId() -> Optional<String>
 AccountType  ROOT BANK CASH CREDIT ASSET LIABILITY STOCK MUTUAL CURRENCY INCOME EXPENSE EQUITY RECEIVABLE PAYABLE
 Transaction  id()  datePosted() -> LocalDate   description() -> String   splits() -> List<Split>
-Split        accountId() -> String   value() -> BigDecimal   datePosted() -> LocalDate
+Split        accountId() -> String   quantity() -> BigDecimal   value() -> BigDecimal   datePosted() -> LocalDate
 ```
+
+> **Add up `quantity()`, not `value()`.** `quantity()` is the entry in the account's own currency, and it is what
+> `balance()` adds up. `value()` is the same entry in the transaction's currency. In a book with one currency the two
+> are equal; in a book with several they differ - a purchase in EUR paid from a CHF account - and a sum of `value()`
+> puts EUR into a CHF column. Whenever you list or add up the entries of an account, use `quantity()`.
 
 > **`parentId()` is empty for exactly one account in the book: the invisible ROOT.** Every account a person can see has
 > a parent, so `parentId().isEmpty()` does **not** mean "top-level" — it selects nothing you want. To mean "top-level
@@ -116,8 +122,17 @@ service.balance(accountId)       // Amount - the account's own entries      (Gnu
 service.totalAmount(accountId)   // Amount - the account and all beneath it (GnuCash column "Total")
 ```
 
-`Amount` is a number plus its currency: `value()` gives the `BigDecimal`, `plus`/`minus` return new amounts and refuse
-to mix currencies, and it prints as `1500.00 CHF`.
+**A year, a month, a quarter.** A wish such as "what did I spend in 2026" or "my income in March" is a period, not a
+balance. The calls above count the book from its first entry: right for the balance of a bank account, wrong for the
+expenses of one year. For a period give two `LocalDate`s; both days are included:
+
+```java
+service.balance(accountId, from, to)       // Amount - what was posted to the account between two dates
+service.totalAmount(accountId, from, to)   // Amount - the same for the account and all beneath it
+```
+
+`Amount` is a number plus its currency: `value()` gives the `BigDecimal`, `plus`/`minus`/`negate` return new amounts,
+`plus` and `minus` refuse to mix currencies, and it prints as `1500.00 CHF`.
 
 **Placeholders — read this before you filter on them.** A placeholder account is a heading: GnuCash refuses *new*
 entries on it and shows its register read-only. It is **not guaranteed to be empty** — an account can be flagged
@@ -237,8 +252,8 @@ public class AccountRegisterExcel {
         for (var tx : store.transactionsForAccount(account.id())) {
             for (var split : tx.splits()) {
                 if (split.accountId().equals(account.id())) {
-                    lines.add(new Line(tx.datePosted(), tx.description(), split.value(), false));
-                    sum = sum.add(split.value());
+                    lines.add(new Line(tx.datePosted(), tx.description(), split.quantity(), false));
+                    sum = sum.add(split.quantity());
                 }
             }
         }

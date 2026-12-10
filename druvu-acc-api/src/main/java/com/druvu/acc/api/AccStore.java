@@ -337,6 +337,17 @@ public interface AccStore {
      */
     List<Split> splitsForAccount(String accountId);
 
+    /**
+     * Gets the splits of an account that were posted in a period.
+     *
+     * @param accountId the account ID
+     * @param from first day of the period (inclusive)
+     * @param to last day of the period (inclusive)
+     * @return the account's splits posted in the period, ordered by date
+     * @throws IllegalArgumentException if {@code from} is after {@code to}
+     */
+    List<Split> splitsForAccount(String accountId, LocalDate from, LocalDate to);
+
     // ========== Lots ==========
 
     /**
