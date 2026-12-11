@@ -1,6 +1,6 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 25
-//DEPS com.druvu:druvu-acc-gnucash-xml:2.2.1
+//DEPS com.druvu:druvu-acc-gnucash-xml:2.3.0
 //DEPS com.druvu:druvu-lib-excel-writer:2.0.0
 
 // Every entry of one account, with a bold total: writes register.xlsx.

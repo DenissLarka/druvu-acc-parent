@@ -1,6 +1,6 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //JAVA 25
-//DEPS com.druvu:druvu-acc-gnucash-xml:2.2.1
+//DEPS com.druvu:druvu-acc-gnucash-xml:2.3.0
 
 // Writes household-2026.gnucash: a made-up household, January to June 2026, eight expense categories.
 // A sample book to try the other scripts on. Run: jbang HouseholdSampleBook.java
